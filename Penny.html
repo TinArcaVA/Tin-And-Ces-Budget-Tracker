@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Penny"/>
+<meta name="theme-color" content="#0a0d14"/>
+<title>Penny — Budget Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#0a0d14;--surf:#10141f;--card:#151a28;--lift:#1c2235;--border:#232b3d;
+  --acc:#4fffb0;--acc-dim:rgba(79,255,176,.12);
+  --red:#ff5c7c;--red-dim:rgba(255,92,124,.12);
+  --gold:#ffca3a;--gold-dim:rgba(255,202,58,.12);
+  --blue:#5b9cf6;--txt:#e4e8f4;--sub:#8892a4;--faint:#3a4255;
+  --r:16px;--rs:10px;--safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:'Space Grotesk',sans-serif;overflow:hidden}
+button{font-family:inherit;cursor:pointer}
+input,select{font-family:inherit}
+
+#app{display:flex;flex-direction:column;height:100dvh;max-width:430px;margin:0 auto;overflow:hidden}
+
+/* HEADER */
+.hdr{padding:52px 18px 14px;background:var(--bg);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;border-bottom:1px solid var(--border);z-index:10}
+.hdr-logo{font-size:21px;font-weight:700;letter-spacing:-.5px}
+.hdr-logo em{color:var(--acc);font-style:normal}
+.month-nav{display:flex;align-items:center;gap:8px}
+.mn-btn{width:30px;height:30px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--txt);font-size:15px;display:flex;align-items:center;justify-content:center}
+.mn-lbl{font-size:12px;font-weight:600;color:var(--sub);font-family:'JetBrains Mono',monospace;min-width:84px;text-align:center}
+
+/* SCROLL */
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding-bottom:calc(80px + var(--safe-b))}
+.scroll::-webkit-scrollbar{display:none}
+
+/* PANELS */
+.panel{display:none}.panel.on{display:block}
+
+/* OVERVIEW CARDS */
+.ov-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px 0}
+.ov-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px 15px}
+.ov-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--sub);margin-bottom:6px}
+.ov-val{font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace;letter-spacing:-1px}
+.ov-card.inc .ov-val{color:var(--acc)}
+.ov-card.exp .ov-val{color:var(--red)}
+.ov-card.bal{grid-column:1/-1;background:linear-gradient(135deg,#0d2218,var(--card));border-color:#1f4535}
+.ov-card.bal .ov-val{font-size:26px;color:var(--acc)}
+.ov-card.alert{grid-column:1/-1;background:linear-gradient(135deg,#2a1520,var(--card));border-color:#4a1a2a;display:flex;align-items:center;gap:14px}
+.alert-icon{font-size:26px}
+.alert-info .alert-title{font-size:13px;font-weight:700;color:var(--red);margin-bottom:2px}
+.alert-info .alert-sub{font-size:12px;color:var(--sub)}
+
+/* SECTION */
+.sec{padding:16px 16px 0}
+.sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sec-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;color:var(--sub)}
+.sec-btn{background:none;border:none;color:var(--acc);font-size:20px;line-height:1;padding:0}
+
+/* BUDGET BARS */
+.bud-item{background:var(--card);border:1px solid var(--border);border-radius:var(--rs);padding:11px 13px;margin-bottom:7px}
+.bud-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+.bud-cat{font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px}
+.bud-nums{font-size:11px;color:var(--sub);font-family:'JetBrains Mono',monospace}
+.bud-nums b{color:var(--txt)}
+.bar{height:5px;background:var(--border);border-radius:99px;overflow:hidden}
+.bar-f{height:100%;border-radius:99px;transition:width .5s cubic-bezier(.23,1,.32,1)}
+.bar-f.ok{background:var(--acc)}.bar-f.warn{background:var(--gold)}.bar-f.over{background:var(--red)}
+
+/* BREAKDOWN */
+.breakdown-wrap{background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:10px}
+.bk-tabs{display:flex;background:var(--surf);border-bottom:1px solid var(--border)}
+.bk-tab{flex:1;padding:10px;font-size:12px;font-weight:700;color:var(--sub);background:none;border:none;border-bottom:2px solid transparent;transition:color .15s}
+.bk-tab.on{color:var(--txt);border-bottom-color:var(--acc)}
+.bk-row{display:flex;align-items:center;gap:10px;padding:10px 13px;border-bottom:1px solid var(--border)}
+.bk-row:last-child{border-bottom:none}
+.bk-emoji{font-size:15px;width:24px;text-align:center;flex-shrink:0}
+.bk-info{flex:1;min-width:0}
+.bk-name{font-size:13px;font-weight:600}
+.bk-count{font-size:11px;color:var(--sub)}
+.bk-amt{font-size:13px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.bk-amt.exp{color:var(--red)}.bk-amt.inc{color:var(--acc)}
+.bk-total{display:flex;justify-content:space-between;align-items:center;padding:12px 13px;background:var(--lift)}
+.bk-total span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--sub)}
+.bk-total strong{font-size:15px;font-family:'JetBrains Mono',monospace;font-weight:700}
+.bk-empty{padding:20px;text-align:center;color:var(--sub);font-size:13px}
+
+/* ── BILLS TAB ── */
+.notif-card{background:linear-gradient(135deg,#1a1a0a,var(--card));border:1px solid var(--gold);border-radius:14px;padding:13px;margin-bottom:10px;display:flex;align-items:center;gap:12px}
+.notif-card p{flex:1;font-size:12px;line-height:1.5}
+.notif-card p strong{color:var(--gold);display:block;margin-bottom:2px}
+.notif-card button{background:var(--gold);border:none;border-radius:8px;color:var(--bg);font-weight:700;font-size:12px;padding:8px 12px;flex-shrink:0}
+
+/* BILLS LIST */
+.bill-item{background:var(--card);border:1px solid var(--border);border-radius:var(--rs);padding:11px 13px;margin-bottom:7px;display:flex;align-items:center;gap:11px;transition:border-color .15s}
+.bill-item.overdue{border-color:var(--red);background:var(--red-dim)}
+.bill-item.due-today{border-color:var(--gold);background:var(--gold-dim)}
+.bill-item.paid-item{opacity:.55;background:var(--surf)}
+.bill-icon{width:38px;height:38px;border-radius:10px;background:var(--lift);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.bill-main{flex:1;min-width:0;cursor:pointer}
+.bill-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bill-meta{font-size:11px;color:var(--sub);margin-top:2px}
+.bill-right{text-align:right;flex-shrink:0}
+.bill-amt{font-size:14px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--red)}
+.bill-amt.paid-amt{color:var(--sub);text-decoration:line-through}
+.bill-badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;margin-top:3px;display:inline-block}
+.badge-overdue{background:var(--red-dim);color:var(--red)}
+.badge-today{background:var(--gold-dim);color:var(--gold)}
+.badge-upcoming{background:var(--acc-dim);color:var(--acc)}
+.badge-paid{background:var(--border);color:var(--sub)}
+
+/* TICK CHECKBOX */
+.tick{width:26px;height:26px;border-radius:8px;border:2px solid var(--border);background:none;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;cursor:pointer;font-size:14px;color:transparent}
+.tick.checked{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+
+/* PAID SUMMARY CARD */
+.paid-summary{background:linear-gradient(135deg,#0d1f14,var(--card));border:1px solid #1f4535;border-radius:var(--r);padding:15px;margin-bottom:10px}
+.paid-summary-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.paid-summary-hdr h3{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--sub)}
+.paid-total{font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--acc)}
+.paid-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)}
+.paid-row:last-child{border-bottom:none}
+.paid-row-emoji{font-size:14px;width:22px;text-align:center}
+.paid-row-name{flex:1;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paid-row-date{font-size:10px;color:var(--sub);font-family:'JetBrains Mono',monospace;flex-shrink:0}
+.paid-row-amt{font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--acc);flex-shrink:0}
+
+/* CALENDAR */
+.cal-wrap{padding:14px 16px 0}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-dow{text-align:center;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--sub);padding:4px 0 6px}
+.cal-day{aspect-ratio:1;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:background .12s}
+.cal-day.other .dn{color:var(--faint)}
+.cal-day.today{background:var(--card);outline:1.5px solid var(--acc)}
+.cal-day.sel{background:var(--acc)!important}
+.cal-day.sel .dn{color:var(--bg)!important;font-weight:700}
+.dn{font-size:12px;font-weight:600;color:var(--txt);line-height:1}
+.day-dots{display:flex;gap:2px;position:absolute;bottom:3px}
+.dot{width:3px;height:3px;border-radius:50%}
+.dot.e{background:var(--red)}.dot.i{background:var(--acc)}.dot.b{background:var(--gold)}
+
+/* HISTORY */
+.tx-date-hdr{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--sub);padding:14px 16px 6px;display:flex;justify-content:space-between;align-items:center}
+.tx-date-net{font-family:'JetBrains Mono',monospace;font-size:11px}
+.tx-item{background:var(--card);border:1px solid var(--border);border-radius:var(--rs);padding:11px 13px;margin:0 16px 6px;display:flex;align-items:center;gap:11px;cursor:pointer;transition:border-color .15s}
+.tx-item:hover{border-color:var(--sub)}
+.tx-ico{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.tx-ico.e{background:var(--red-dim)}.tx-ico.i{background:var(--acc-dim)}
+.tx-info{flex:1;min-width:0}
+.tx-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-cat{font-size:11px;color:var(--sub);margin-top:1px}
+.tx-amt{font-size:14px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.tx-amt.e{color:var(--red)}.tx-amt.i{color:var(--acc)}
+.empty{text-align:center;padding:32px 16px;color:var(--sub);font-size:13px}
+.empty .ee{font-size:36px;margin-bottom:8px}
+
+/* BOTTOM NAV */
+.bnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;display:flex;background:var(--surf);border-top:1px solid var(--border);padding:6px 0 calc(6px + var(--safe-b));z-index:100}
+.nb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;color:var(--sub);padding:5px;transition:color .15s;position:relative}
+.nb.on{color:var(--acc)}
+.nb svg{width:21px;height:21px}
+.nb span{font-size:10px;font-weight:600;letter-spacing:.2px}
+.ndot{width:6px;height:6px;background:var(--red);border-radius:50%;position:absolute;top:4px;right:calc(50% - 14px)}
+
+/* FAB */
+.fab{position:fixed;bottom:calc(68px + var(--safe-b));right:max(16px,calc((100vw - 430px)/2 + 16px));width:50px;height:50px;border-radius:15px;background:var(--acc);border:none;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(79,255,176,.35);z-index:99;transition:transform .12s,box-shadow .12s}
+.fab:active{transform:scale(.93)}
+.fab svg{width:22px;height:22px;color:var(--bg)}
+
+/* OVERLAYS */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:200;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .22s}
+.overlay.on{opacity:1;pointer-events:all}
+.sheet{background:var(--surf);border-radius:22px 22px 0 0;padding:0 18px calc(28px + var(--safe-b));width:100%;max-width:430px;margin:0 auto;transform:translateY(100%);transition:transform .28s cubic-bezier(.23,1,.32,1);max-height:92dvh;overflow-y:auto}
+.overlay.on .sheet{transform:translateY(0)}
+.sheet::-webkit-scrollbar{display:none}
+.handle{width:34px;height:4px;background:var(--border);border-radius:99px;margin:13px auto 18px}
+.sh-title{font-size:17px;font-weight:700;margin-bottom:18px}
+
+.type-row{display:flex;background:var(--card);border-radius:11px;padding:3px;gap:3px;margin-bottom:14px}
+.type-btn{flex:1;padding:8px;border-radius:8px;border:none;background:none;color:var(--sub);font-size:13px;font-weight:700;transition:all .15s}
+.type-btn.on.e{background:var(--red);color:#fff}
+.type-btn.on.i{background:var(--acc);color:var(--bg)}
+
+.fl{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.1px;color:var(--sub);margin:14px 0 5px}
+.fi{width:100%;background:var(--card);border:1px solid var(--border);border-radius:11px;color:var(--txt);font-size:14px;padding:11px 13px;outline:none;transition:border-color .15s;-webkit-appearance:none;appearance:none}
+.fi:focus{border-color:var(--acc)}
+.fi.big{font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:600}
+select.fi option{background:var(--card)}
+
+.sbtn{width:100%;margin-top:18px;padding:14px;border-radius:13px;border:none;background:var(--acc);color:var(--bg);font-size:15px;font-weight:700}
+.sbtn.bill{background:var(--gold);color:var(--bg)}
+.sbtn:active{opacity:.85}
+.dbtn{width:100%;margin-top:8px;padding:12px;border-radius:13px;border:1px solid var(--border);background:none;font-size:13px;font-weight:700}
+
+/* SETTINGS */
+.scard{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:15px;margin-bottom:10px}
+.scard h3{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--sub);margin-bottom:12px}
+.srow{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px;font-weight:600}
+.srow:last-child{border-bottom:none;padding-bottom:0}
+.danger{width:100%;padding:12px;border-radius:11px;border:1px solid var(--red);background:none;color:var(--red);font-size:13px;font-weight:700;margin-top:8px}
+
+/* INSTALL BAR */
+.install-bar{margin:14px 16px 0;background:linear-gradient(135deg,#0d2a1e,#131d35);border:1px solid var(--acc);border-radius:14px;padding:12px 14px;display:none;align-items:center;gap:12px}
+.install-bar p{flex:1;font-size:12px;line-height:1.5}
+.install-bar p strong{color:var(--acc)}
+.install-bar .ib-go{background:var(--acc);border:none;border-radius:8px;color:var(--bg);font-weight:700;font-size:12px;padding:8px 12px;flex-shrink:0}
+.install-bar .ib-x{background:none;border:none;color:var(--sub);font-size:20px;line-height:1;padding:0;flex-shrink:0}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="hdr">
+    <div class="hdr-logo">penny<em>.</em></div>
+    <div class="month-nav">
+      <button class="mn-btn" onclick="chMonth(-1)">‹</button>
+      <div class="mn-lbl" id="mnLbl"></div>
+      <button class="mn-btn" onclick="chMonth(1)">›</button>
+    </div>
+  </div>
+
+  <div class="scroll">
+
+    <!-- OVERVIEW -->
+    <div class="panel on" id="p-overview">
+      <div class="install-bar" id="installBar">
+        <p><strong>📱 Install Penny</strong><br>Add to Home Screen for reminders!</p>
+        <button class="ib-go" onclick="doInstall()">Install</button>
+        <button class="ib-x" onclick="this.closest('.install-bar').style.display='none'">×</button>
+      </div>
+      <div class="ov-grid" id="ovCards"></div>
+      <div class="sec">
+        <div class="sec-hdr"><span class="sec-title">Monthly Budgets</span><button class="sec-btn" onclick="openBudgetSheet()">+</button></div>
+        <div id="budBars"></div>
+      </div>
+      <div class="sec">
+        <div class="sec-hdr"><span class="sec-title">Spending Breakdown</span></div>
+        <div class="breakdown-wrap">
+          <div class="bk-tabs">
+            <button class="bk-tab on" onclick="setBkTab('exp',this)">Expenses</button>
+            <button class="bk-tab" onclick="setBkTab('inc',this)">Income</button>
+          </div>
+          <div id="bkBody"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BILLS -->
+    <div class="panel" id="p-bills">
+      <div class="sec" style="padding-top:14px">
+        <div id="notifCard"></div>
+
+        <!-- PAID SUMMARY -->
+        <div id="paidSummaryWrap"></div>
+
+        <div class="sec-hdr"><span class="sec-title">Bills & Payments</span></div>
+        <div id="billsList"></div>
+      </div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div class="panel" id="p-cal">
+      <div class="cal-wrap">
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+      <div id="calDetail"></div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="panel" id="p-history">
+      <div id="histList"></div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="panel" id="p-settings">
+      <div class="sec" style="padding-top:14px">
+        <div class="scard">
+          <h3>Preferences</h3>
+          <div class="srow"><span>Currency</span>
+            <select class="fi" style="width:auto;font-size:12px;padding:6px 10px" onchange="S.currency=this.value;save();renderAll()" id="currSel">
+              <option value="₱">₱ PHP</option>
+              <option value="$">$ USD</option>
+              <option value="€">€ EUR</option>
+              <option value="£">£ GBP</option>
+              <option value="¥">¥ JPY</option>
+              <option value="₹">₹ INR</option>
+              <option value="C$">C$ CAD</option>
+              <option value="A$">A$ AUD</option>
+            </select>
+          </div>
+        </div>
+        <div class="scard">
+          <h3>Data</h3>
+          <button class="danger" onclick="if(confirm('Delete ALL data? This cannot be undone.')){clearAll()}">🗑 Clear All Data</button>
+        </div>
+        <p style="text-align:center;color:var(--sub);font-size:11px;padding:16px">Penny v2.1 · All data stored on your device</p>
+      </div>
+    </div>
+
+  </div><!-- /scroll -->
+
+  <nav class="bnav">
+    <button class="nb on" onclick="goTab('overview',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>Overview</span>
+    </button>
+    <button class="nb" onclick="goTab('bills',this)" style="position:relative">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <span>Bills</span>
+      <span class="ndot" id="billDot" style="display:none"></span>
+    </button>
+    <button class="nb" onclick="goTab('cal',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span>Calendar</span>
+    </button>
+    <button class="nb" onclick="goTab('history',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3" cy="6" r="1.2" fill="currentColor"/><circle cx="3" cy="12" r="1.2" fill="currentColor"/><circle cx="3" cy="18" r="1.2" fill="currentColor"/></svg>
+      <span>History</span>
+    </button>
+    <button class="nb" onclick="goTab('settings',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+</div>
+
+<button class="fab" id="fabBtn" onclick="openAddTxSheet()">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+</button>
+
+<!-- ADD TRANSACTION SHEET -->
+<div class="overlay" id="txSheet" onclick="closeSheet('txSheet',event)">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sh-title" id="txTitle">Add Transaction</div>
+    <div class="type-row">
+      <button class="type-btn on e" onclick="setTxType('expense',this)">Expense</button>
+      <button class="type-btn i" onclick="setTxType('income',this)">Income</button>
+    </div>
+    <label class="fl">Amount</label>
+    <input class="fi big" type="number" id="txAmt" placeholder="0.00" min="0" step="0.01"/>
+    <label class="fl">Description</label>
+    <input class="fi" type="text" id="txDesc" placeholder="What was this for?"/>
+    <label class="fl">Category</label>
+    <select class="fi" id="txCat"></select>
+    <label class="fl">Date</label>
+    <input class="fi" type="date" id="txDateI"/>
+    <button class="sbtn" id="txSbtn" onclick="submitTx()">Add Transaction</button>
+    <button class="dbtn" id="txDbtn" style="display:none;color:var(--red)" onclick="deleteTx()">Delete Transaction</button>
+  </div>
+</div>
+
+<!-- ADD BILL SHEET -->
+<div class="overlay" id="billSheet" onclick="closeSheet('billSheet',event)">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sh-title" id="billShTitle">Add Bill / Payment</div>
+    <label class="fl">Bill Name</label>
+    <input class="fi" type="text" id="bName" placeholder="e.g. Rent, Meralco, Globe, Netflix"/>
+    <label class="fl">Amount Due</label>
+    <input class="fi big" type="number" id="bAmt" placeholder="0.00" min="0" step="0.01"/>
+    <label class="fl">Category</label>
+    <select class="fi" id="bCat">
+      <option value="home">🏠 Housing / Rent</option>
+      <option value="util">⚡ Utilities</option>
+      <option value="sub">📺 Subscriptions</option>
+      <option value="phone">📱 Phone / Load</option>
+      <option value="insurance">🛡️ Insurance</option>
+      <option value="loan">🏦 Loan / Utang</option>
+      <option value="tax">📋 Tax</option>
+      <option value="grocery">🛒 Grocery</option>
+      <option value="other">📦 Other</option>
+    </select>
+    <label class="fl">Due Date</label>
+    <input class="fi" type="date" id="bDue"/>
+    <label class="fl">Repeat</label>
+    <select class="fi" id="bRepeat">
+      <option value="none">One-time</option>
+      <option value="weekly">Weekly</option>
+      <option value="monthly">Monthly</option>
+      <option value="yearly">Yearly</option>
+    </select>
+    <label class="fl">Remind Me</label>
+    <select class="fi" id="bRemind">
+      <option value="0">On the day</option>
+      <option value="1">1 day before</option>
+      <option value="3">3 days before</option>
+      <option value="7">7 days before</option>
+    </select>
+    <button class="sbtn bill" id="bSbtn" onclick="submitBill()">Save Bill</button>
+    <button class="dbtn" id="bDbtn" style="display:none;color:var(--red)" onclick="deleteBill()">Delete Bill</button>
+  </div>
+</div>
+
+<!-- BUDGET SHEET -->
+<div class="overlay" id="budSheet" onclick="closeSheet('budSheet',event)">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sh-title">Set Monthly Budgets</div>
+    <div id="budSheetBody"></div>
+    <button class="sbtn" onclick="saveBudgets()">Save Budgets</button>
+  </div>
+</div>
+
+<script>
+// ══ CATEGORIES ════════════════════════════════
+const CATS = {
+  expense:[
+    {id:'food',emoji:'🍔',label:'Food & Dining'},
+    {id:'transport',emoji:'🚗',label:'Transport'},
+    {id:'shopping',emoji:'🛍️',label:'Shopping'},
+    {id:'bills',emoji:'⚡',label:'Bills & Utilities'},
+    {id:'health',emoji:'💊',label:'Health'},
+    {id:'entertain',emoji:'🎬',label:'Entertainment'},
+    {id:'home',emoji:'🏠',label:'Housing'},
+    {id:'edu',emoji:'📚',label:'Education'},
+    {id:'other',emoji:'📦',label:'Other'},
+  ],
+  income:[
+    {id:'salary',emoji:'💼',label:'Salary'},
+    {id:'freelance',emoji:'💻',label:'Freelance'},
+    {id:'invest',emoji:'📈',label:'Investment'},
+    {id:'gift',emoji:'🎁',label:'Gift'},
+    {id:'other_inc',emoji:'💰',label:'Other Income'},
+  ]
+};
+const BILL_CATS = {home:'🏠',util:'⚡',sub:'📺',phone:'📱',insurance:'🛡️',loan:'🏦',tax:'📋',grocery:'🛒',other:'📦'};
+
+// ══ STATE ══════════════════════════════════════
+let S = {
+  txs:[],bills:[],budgets:{},currency:'₱',
+  month:new Date().getMonth(),year:new Date().getFullYear(),
+  selDate:null,editTxId:null,editBillId:null,txType:'expense',bkTab:'exp'
+};
+
+// ══ PERSISTENCE ════════════════════════════════
+function save(){localStorage.setItem('penny3',JSON.stringify({txs:S.txs,bills:S.bills,budgets:S.budgets,currency:S.currency}))}
+function load(){
+  try{
+    const d=JSON.parse(localStorage.getItem('penny3')||'{}');
+    S.txs=d.txs||[];S.bills=d.bills||[];S.budgets=d.budgets||{};S.currency=d.currency||'₱';
+  }catch(e){}
+}
+
+// ══ UTILS ══════════════════════════════════════
+const fmt=n=>S.currency+parseFloat(Math.abs(n)).toFixed(2);
+const todayStr=()=>new Date().toISOString().split('T')[0];
+const pld=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+function getCat(type,id){return CATS[type]?.find(c=>c.id===id)||{emoji:'📦',label:'Other'}}
+function monthTxs(){return S.txs.filter(t=>{const d=pld(t.date);return d.getMonth()===S.month&&d.getFullYear()===S.year})}
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+// ══ RENDER ALL ════════════════════════════════
+function renderAll(){
+  document.getElementById('mnLbl').textContent=MONTHS[S.month].slice(0,3).toUpperCase()+' '+S.year;
+  document.getElementById('currSel').value=S.currency;
+  renderOverview();renderBills();renderCalendar();renderHistory();
+}
+
+// ══ OVERVIEW ══════════════════════════════════
+function renderOverview(){
+  const txs=monthTxs();
+  const inc=txs.filter(t=>t.type==='income').reduce((a,t)=>a+t.amount,0);
+  const exp=txs.filter(t=>t.type==='expense').reduce((a,t)=>a+t.amount,0);
+  const bal=inc-exp;
+  const today=todayStr();
+  const overdue=S.bills.filter(b=>!b.paid&&b.dueDate<today);
+  const dueToday=S.bills.filter(b=>!b.paid&&b.dueDate===today);
+  let alertHtml='';
+  if(overdue.length||dueToday.length){
+    const all=[...overdue,...dueToday];
+    const total=all.reduce((a,b)=>a+parseFloat(b.amount||0),0);
+    alertHtml=`<div class="ov-card alert">
+      <div class="alert-icon">⚠️</div>
+      <div class="alert-info">
+        <div class="alert-title">${overdue.length?'Overdue Bills!':'Bills Due Today'}</div>
+        <div class="alert-sub">${all.length} payment${all.length>1?'s':''} · ${fmt(total)} total</div>
+      </div>
+    </div>`;
+  }
+  document.getElementById('ovCards').innerHTML=`
+    <div class="ov-card inc"><div class="ov-label">Income</div><div class="ov-val">${fmt(inc)}</div></div>
+    <div class="ov-card exp"><div class="ov-label">Expenses</div><div class="ov-val">${fmt(exp)}</div></div>
+    <div class="ov-card bal"><div class="ov-label">Net Balance</div><div class="ov-val">${bal>=0?'+':'−'}${fmt(Math.abs(bal))}</div></div>
+    ${alertHtml}`;
+  renderBudBars(txs);renderBreakdown(txs);
+  document.getElementById('billDot').style.display=S.bills.some(b=>!b.paid&&b.dueDate<=today)?'block':'none';
+}
+
+// ══ BUDGET BARS ═══════════════════════════════
+function renderBudBars(txs){
+  const el=document.getElementById('budBars');
+  const active=CATS.expense.filter(c=>S.budgets[c.id]>0);
+  if(!active.length){el.innerHTML='<div style="color:var(--sub);font-size:12px;text-align:center;padding:8px 0">Tap + to set monthly budget limits</div>';return}
+  el.innerHTML=active.map(c=>{
+    const spent=txs.filter(t=>t.type==='expense'&&t.category===c.id).reduce((a,t)=>a+t.amount,0);
+    const lim=S.budgets[c.id];
+    const pct=Math.min((spent/lim)*100,100);
+    const cls=pct>=100?'over':pct>=80?'warn':'ok';
+    return`<div class="bud-item">
+      <div class="bud-row">
+        <div class="bud-cat"><span>${c.emoji}</span>${c.label}</div>
+        <div class="bud-nums"><b>${fmt(spent)}</b> / ${fmt(lim)}</div>
+      </div>
+      <div class="bar"><div class="bar-f ${cls}" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ══ BREAKDOWN ═════════════════════════════════
+function setBkTab(tab,btn){
+  S.bkTab=tab;
+  document.querySelectorAll('.bk-tab').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  renderBreakdown(monthTxs());
+}
+function renderBreakdown(txs){
+  const isExp=S.bkTab==='exp';
+  const filtered=txs.filter(t=>t.type===(isExp?'expense':'income'));
+  const total=filtered.reduce((a,t)=>a+t.amount,0);
+  const cats=isExp?CATS.expense:CATS.income;
+  const groups={};
+  filtered.forEach(t=>{groups[t.category]=(groups[t.category]||0)+t.amount});
+  const rows=cats.filter(c=>groups[c.id]).sort((a,b)=>groups[b.id]-groups[a.id]);
+  const el=document.getElementById('bkBody');
+  if(!rows.length){el.innerHTML=`<div class="bk-empty">No ${isExp?'expenses':'income'} this month</div>`;return}
+  el.innerHTML=rows.map(c=>{
+    const amt=groups[c.id];
+    const count=filtered.filter(t=>t.category===c.id).length;
+    const pct=total?Math.round((amt/total)*100):0;
+    return`<div class="bk-row">
+      <div class="bk-emoji">${c.emoji}</div>
+      <div class="bk-info"><div class="bk-name">${c.label}</div><div class="bk-count">${count} item${count>1?'s':''} · ${pct}%</div></div>
+      <div class="bk-amt ${isExp?'exp':'inc'}">${isExp?'−':'+'}${fmt(amt)}</div>
+    </div>`;
+  }).join('')+`<div class="bk-total"><span>Total ${isExp?'Expenses':'Income'}</span><strong style="color:${isExp?'var(--red)':'var(--acc)'}'">${isExp?'−':'+'}${fmt(total)}</strong></div>`;
+}
+
+// ══ BILLS ═════════════════════════════════════
+function renderBills(){
+  // Notification prompt
+  const nc=document.getElementById('notifCard');
+  if(typeof Notification!=='undefined'&&Notification.permission==='default'){
+    nc.innerHTML=`<div class="notif-card">
+      <p><strong>🔔 Enable Reminders</strong>Get notified when bills are due.</p>
+      <button onclick="requestNotif()">Enable</button>
+    </div>`;
+  } else nc.innerHTML='';
+
+  // Paid summary
+  renderPaidSummary();
+
+  // Bills list — unpaid first sorted by date, then paid
+  const today=todayStr();
+  const unpaid=[...S.bills].filter(b=>!b.paid).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+  const paid=[...S.bills].filter(b=>b.paid).sort((a,b)=>b.paidDate?.localeCompare(a.paidDate||'')||0);
+  const sorted=[...unpaid,...paid];
+  const el=document.getElementById('billsList');
+  if(!sorted.length){
+    el.innerHTML='<div class="empty"><div class="ee">🧾</div>No bills yet<br>Tap + to add a payment reminder</div>';
+    return;
+  }
+  el.innerHTML=sorted.map(b=>billHtml(b,today)).join('');
+}
+
+function billHtml(b,today){
+  const days=Math.round((pld(b.dueDate)-pld(today))/(86400000));
+  let cls='',badge='';
+  if(b.paid){
+    cls='paid-item';
+    badge=`<span class="bill-badge badge-paid">✓ Paid</span>`;
+  } else if(days<0){
+    cls='overdue';
+    badge=`<span class="bill-badge badge-overdue">Overdue ${Math.abs(days)}d</span>`;
+  } else if(days===0){
+    cls='due-today';
+    badge='<span class="bill-badge badge-today">Due Today!</span>';
+  } else {
+    badge=`<span class="bill-badge badge-upcoming">In ${days}d</span>`;
+  }
+  const d=pld(b.dueDate);
+  const dateLabel=d.toLocaleDateString('en',{month:'short',day:'numeric',year:'numeric'});
+  const rpt=b.repeat&&b.repeat!=='none'?` · ${b.repeat}`:'';
+  return`<div class="bill-item ${cls}">
+    <button class="tick${b.paid?' checked':''}" onclick="togglePaid('${b.id}',event)" title="${b.paid?'Mark unpaid':'Mark as paid'}">${b.paid?'✓':''}</button>
+    <div class="bill-icon">${BILL_CATS[b.cat]||'📦'}</div>
+    <div class="bill-main" onclick="editBill('${b.id}')">
+      <div class="bill-name">${b.name}</div>
+      <div class="bill-meta">${dateLabel}${rpt}${b.paid&&b.paidDate?' · Paid '+pld(b.paidDate).toLocaleDateString('en',{month:'short',day:'numeric'}):''}</div>
+    </div>
+    <div class="bill-right">
+      <div class="bill-amt${b.paid?' paid-amt':''}">${fmt(b.amount)}</div>
+      ${badge}
+    </div>
+  </div>`;
+}
+
+function togglePaid(id, e){
+  e.stopPropagation();
+  const i=S.bills.findIndex(b=>b.id==id);
+  if(i<0)return;
+  const b=S.bills[i];
+  if(!b.paid){
+    S.bills[i]={...b,paid:true,paidDate:todayStr()};
+    // If repeating, create next
+    if(b.repeat&&b.repeat!=='none'){
+      const next=pld(b.dueDate);
+      if(b.repeat==='weekly')next.setDate(next.getDate()+7);
+      else if(b.repeat==='monthly')next.setMonth(next.getMonth()+1);
+      else if(b.repeat==='yearly')next.setFullYear(next.getFullYear()+1);
+      S.bills.push({...b,id:Date.now(),dueDate:next.toISOString().split('T')[0],paid:false,paidDate:null});
+    }
+  } else {
+    S.bills[i]={...b,paid:false,paidDate:null};
+  }
+  save();renderBills();renderOverview();renderCalendar();
+}
+
+// ══ PAID SUMMARY ══════════════════════════════
+function renderPaidSummary(){
+  const paid=S.bills.filter(b=>b.paid);
+  const el=document.getElementById('paidSummaryWrap');
+  if(!paid.length){el.innerHTML='';return}
+  const total=paid.reduce((a,b)=>a+parseFloat(b.amount||0),0);
+  // Group by category
+  const groups={};
+  paid.forEach(b=>{if(!groups[b.cat])groups[b.cat]={emoji:BILL_CATS[b.cat]||'📦',total:0,count:0};groups[b.cat].total+=parseFloat(b.amount||0);groups[b.cat].count++;});
+  const catRows=Object.entries(groups).sort((a,b)=>b[1].total-a[1].total).map(([cat,g])=>`
+    <div class="bk-row">
+      <div class="bk-emoji">${g.emoji}</div>
+      <div class="bk-info"><div class="bk-name">${catLabel(cat)}</div><div class="bk-count">${g.count} bill${g.count>1?'s':''}</div></div>
+      <div class="bk-amt inc">${fmt(g.total)}</div>
+    </div>`).join('');
+
+  const recentRows=paid.slice().sort((a,b)=>(b.paidDate||'').localeCompare(a.paidDate||'')).slice(0,5).map(b=>`
+    <div class="paid-row">
+      <div class="paid-row-emoji">${BILL_CATS[b.cat]||'📦'}</div>
+      <div class="paid-row-name">${b.name}</div>
+      <div class="paid-row-date">${b.paidDate?pld(b.paidDate).toLocaleDateString('en',{month:'short',day:'numeric'}):''}</div>
+      <div class="paid-row-amt">${fmt(b.amount)}</div>
+    </div>`).join('');
+
+  el.innerHTML=`
+    <div class="breakdown-wrap" style="margin-bottom:12px">
+      <div class="bk-tabs" style="background:var(--lift)">
+        <div style="padding:10px 13px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--acc)">✓ Paid Bills Breakdown</div>
+      </div>
+      ${catRows}
+      <div class="bk-total"><span>Total Paid</span><strong style="color:var(--acc)">${fmt(total)}</strong></div>
+    </div>
+    <div class="paid-summary" style="margin-bottom:12px">
+      <div class="paid-summary-hdr"><h3>Recently Paid</h3><span class="paid-total">${paid.length} bill${paid.length>1?'s':''}</span></div>
+      ${recentRows}
+      ${paid.length>5?`<div style="text-align:center;font-size:11px;color:var(--sub);padding-top:8px">+${paid.length-5} more</div>`:''}
+    </div>`;
+}
+
+function catLabel(cat){
+  const map={home:'Housing / Rent',util:'Utilities',sub:'Subscriptions',phone:'Phone / Load',insurance:'Insurance',loan:'Loan / Utang',tax:'Tax',grocery:'Grocery',other:'Other'};
+  return map[cat]||'Other';
+}
+
+// ══ CALENDAR ══════════════════════════════════
+function renderCalendar(){
+  const m=S.month,y=S.year,first=new Date(y,m,1),last=new Date(y,m+1,0),startDow=first.getDay(),todayS=todayStr();
+  const expD=new Set(S.txs.filter(t=>t.type==='expense').map(t=>t.date));
+  const incD=new Set(S.txs.filter(t=>t.type==='income').map(t=>t.date));
+  const bilD=new Set(S.bills.map(b=>b.dueDate));
+  let html=['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>`<div class="cal-dow">${d}</div>`).join('');
+  for(let i=0;i<startDow;i++){const d=new Date(y,m,-startDow+i+1);html+=`<div class="cal-day other"><span class="dn">${d.getDate()}</span></div>`}
+  for(let d=1;d<=last.getDate();d++){
+    const ds=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const dots=(expD.has(ds)?'<span class="dot e"></span>':'')+(incD.has(ds)?'<span class="dot i"></span>':'')+(bilD.has(ds)?'<span class="dot b"></span>':'');
+    html+=`<div class="cal-day${ds===todayS?' today':''}${ds===S.selDate?' sel':''}" onclick="selDate('${ds}')">
+      <span class="dn">${d}</span>${dots?`<div class="day-dots">${dots}</div>`:''}
+    </div>`;
+  }
+  document.getElementById('calGrid').innerHTML=html;
+  renderCalDetail();
+}
+function selDate(ds){S.selDate=ds===S.selDate?null:ds;renderCalendar()}
+function renderCalDetail(){
+  const el=document.getElementById('calDetail');
+  if(!S.selDate){el.innerHTML='<div class="empty" style="padding:18px 0">Tap a date to see details<br><small style="color:var(--faint)">🔴 expense &nbsp; 🟢 income &nbsp; 🟡 bill</small></div>';return}
+  const txs=S.txs.filter(t=>t.date===S.selDate).sort((a,b)=>b.id-a.id);
+  const bills=S.bills.filter(b=>b.dueDate===S.selDate);
+  const d=pld(S.selDate);
+  let html=`<div class="tx-date-hdr">${d.toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'})}</div>`;
+  if(bills.length) html+=bills.map(b=>`<div class="tx-item" onclick="editBill('${b.id}')">
+    <div class="tx-ico e">${BILL_CATS[b.cat]||'📦'}</div>
+    <div class="tx-info"><div class="tx-name">${b.name}</div><div class="tx-cat">Bill${b.paid?' · ✓ Paid':' · Due'}</div></div>
+    <div class="tx-amt e">${fmt(b.amount)}</div>
+  </div>`).join('');
+  if(txs.length) html+=txs.map(t=>txHtml(t)).join('');
+  if(!bills.length&&!txs.length) html+='<div class="empty" style="padding:14px 0">Nothing on this date</div>';
+  el.innerHTML=html;
+}
+
+// ══ HISTORY ═══════════════════════════════════
+function renderHistory(){
+  const el=document.getElementById('histList');
+  const sorted=[...S.txs].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  if(!sorted.length){el.innerHTML='<div class="empty"><div class="ee">💸</div>No transactions yet<br>Tap + to add one</div>';return}
+  const groups={};
+  sorted.forEach(t=>{if(!groups[t.date])groups[t.date]=[];groups[t.date].push(t)});
+  el.innerHTML=Object.entries(groups).map(([date,txs])=>{
+    const inc=txs.filter(t=>t.type==='income').reduce((a,t)=>a+t.amount,0);
+    const exp=txs.filter(t=>t.type==='expense').reduce((a,t)=>a+t.amount,0);
+    const net=inc-exp;
+    const d=pld(date);
+    return`<div class="tx-date-hdr">
+        <span>${d.toLocaleDateString('en',{weekday:'short',month:'short',day:'numeric'})}</span>
+        <span class="tx-date-net" style="color:${net>=0?'var(--acc)':'var(--red)'}">${net>=0?'+':'−'}${fmt(Math.abs(net))}</span>
+      </div>`+txs.map(t=>txHtml(t)).join('');
+  }).join('');
+}
+function txHtml(t){
+  const cat=getCat(t.type,t.category);
+  return`<div class="tx-item" onclick="openEditTx('${t.id}')">
+    <div class="tx-ico ${t.type==='expense'?'e':'i'}">${cat.emoji}</div>
+    <div class="tx-info"><div class="tx-name">${t.name||cat.label}</div><div class="tx-cat">${cat.label}</div></div>
+    <div class="tx-amt ${t.type==='expense'?'e':'i'}">${t.type==='expense'?'−':'+'}${fmt(t.amount)}</div>
+  </div>`;
+}
+
+// ══ NAV & TABS ════════════════════════════════
+let curTab='overview';
+function goTab(tab,btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));
+  document.getElementById('p-'+tab).classList.add('on');
+  btn.classList.add('on');
+  curTab=tab;
+  document.getElementById('fabBtn').onclick=tab==='bills'?()=>openAddBillSheet():()=>openAddTxSheet();
+}
+function chMonth(d){
+  S.month+=d;
+  if(S.month>11){S.month=0;S.year++}
+  if(S.month<0){S.month=11;S.year--}
+  S.selDate=null;renderAll();
+}
+
+// ══ TX SHEET ══════════════════════════════════
+function setTxType(type,btn){
+  S.txType=type;
+  document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  fillCatSel();
+}
+function fillCatSel(){
+  document.getElementById('txCat').innerHTML=CATS[S.txType].map(c=>`<option value="${c.id}">${c.emoji} ${c.label}</option>`).join('');
+}
+function openAddTxSheet(date){
+  S.editTxId=null;S.txType='expense';
+  document.getElementById('txTitle').textContent='Add Transaction';
+  document.getElementById('txSbtn').textContent='Add Transaction';
+  document.getElementById('txDbtn').style.display='none';
+  document.querySelectorAll('.type-btn').forEach((b,i)=>{b.classList.remove('on');if(i===0)b.classList.add('on')});
+  document.getElementById('txAmt').value='';
+  document.getElementById('txDesc').value='';
+  document.getElementById('txDateI').value=date||S.selDate||todayStr();
+  fillCatSel();
+  document.getElementById('txSheet').classList.add('on');
+  setTimeout(()=>document.getElementById('txAmt').focus(),320);
+}
+function openEditTx(id){
+  const t=S.txs.find(x=>x.id==id);if(!t)return;
+  S.editTxId=id;S.txType=t.type;
+  document.getElementById('txTitle').textContent='Edit Transaction';
+  document.getElementById('txSbtn').textContent='Save Changes';
+  document.getElementById('txDbtn').style.display='block';
+  document.querySelectorAll('.type-btn').forEach(b=>{
+    b.classList.remove('on');
+    if((b.textContent==='Expense'&&t.type==='expense')||(b.textContent==='Income'&&t.type==='income'))b.classList.add('on');
+  });
+  fillCatSel();
+  document.getElementById('txAmt').value=t.amount;
+  document.getElementById('txDesc').value=t.name;
+  document.getElementById('txDateI').value=t.date;
+  document.getElementById('txCat').value=t.category;
+  document.getElementById('txSheet').classList.add('on');
+}
+function submitTx(){
+  const amt=parseFloat(document.getElementById('txAmt').value);
+  const desc=document.getElementById('txDesc').value.trim();
+  const cat=document.getElementById('txCat').value;
+  const date=document.getElementById('txDateI').value;
+  if(!amt||amt<=0||!date){alert('Please enter an amount and date.');return}
+  if(S.editTxId){
+    const i=S.txs.findIndex(t=>t.id==S.editTxId);
+    S.txs[i]={id:S.editTxId,type:S.txType,amount:amt,name:desc,category:cat,date};
+  }else{
+    S.txs.push({id:Date.now(),type:S.txType,amount:amt,name:desc,category:cat,date});
+  }
+  save();renderAll();closeSheet('txSheet');
+}
+function deleteTx(){
+  if(!confirm('Delete this transaction?'))return;
+  S.txs=S.txs.filter(t=>t.id!=S.editTxId);
+  save();renderAll();closeSheet('txSheet');
+}
+
+// ══ BILL SHEET ════════════════════════════════
+function openAddBillSheet(date){
+  S.editBillId=null;
+  document.getElementById('billShTitle').textContent='Add Bill / Payment';
+  document.getElementById('bSbtn').textContent='Save Bill';
+  document.getElementById('bDbtn').style.display='none';
+  document.getElementById('bName').value='';
+  document.getElementById('bAmt').value='';
+  document.getElementById('bDue').value=date||todayStr();
+  document.getElementById('bRepeat').value='none';
+  document.getElementById('bRemind').value='1';
+  document.getElementById('bCat').value='other';
+  document.getElementById('billSheet').classList.add('on');
+  setTimeout(()=>document.getElementById('bName').focus(),320);
+}
+function editBill(id){
+  const b=S.bills.find(x=>x.id==id);if(!b)return;
+  S.editBillId=id;
+  document.getElementById('billShTitle').textContent='Edit Bill';
+  document.getElementById('bSbtn').textContent='Save Changes';
+  document.getElementById('bDbtn').style.display='block';
+  document.getElementById('bName').value=b.name;
+  document.getElementById('bAmt').value=b.amount;
+  document.getElementById('bDue').value=b.dueDate;
+  document.getElementById('bRepeat').value=b.repeat||'none';
+  document.getElementById('bRemind').value=b.remind||'1';
+  document.getElementById('bCat').value=b.cat||'other';
+  document.getElementById('billSheet').classList.add('on');
+}
+function submitBill(){
+  const name=document.getElementById('bName').value.trim();
+  const amt=parseFloat(document.getElementById('bAmt').value);
+  const dueDate=document.getElementById('bDue').value;
+  const repeat=document.getElementById('bRepeat').value;
+  const remind=document.getElementById('bRemind').value;
+  const cat=document.getElementById('bCat').value;
+  if(!name||!amt||!dueDate){alert('Please fill in name, amount and due date.');return}
+  if(S.editBillId){
+    const i=S.bills.findIndex(b=>b.id==S.editBillId);
+    S.bills[i]={...S.bills[i],name,amount:amt,dueDate,repeat,remind,cat};
+  }else{
+    S.bills.push({id:Date.now(),name,amount:amt,dueDate,repeat,remind,cat,paid:false,paidDate:null});
+  }
+  save();renderAll();closeSheet('billSheet');
+}
+function deleteBill(){
+  if(!confirm('Delete this bill?'))return;
+  S.bills=S.bills.filter(b=>b.id!=S.editBillId);
+  save();renderAll();closeSheet('billSheet');
+}
+
+// ══ BUDGET SHEET ══════════════════════════════
+function openBudgetSheet(){
+  document.getElementById('budSheetBody').innerHTML=CATS.expense.map(c=>`
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 13px;margin-bottom:7px;display:flex;align-items:center;gap:10px">
+      <span style="font-size:17px">${c.emoji}</span>
+      <span style="flex:1;font-size:13px;font-weight:600">${c.label}</span>
+      <input class="fi" type="number" id="bud_${c.id}" style="width:120px;text-align:right;padding:8px 10px;font-size:13px" placeholder="0" min="0" value="${S.budgets[c.id]||''}"/>
+    </div>`).join('');
+  document.getElementById('budSheet').classList.add('on');
+}
+function saveBudgets(){
+  CATS.expense.forEach(c=>{
+    const v=parseFloat(document.getElementById('bud_'+c.id).value);
+    if(v>0)S.budgets[c.id]=v;else delete S.budgets[c.id];
+  });
+  save();renderAll();closeSheet('budSheet');
+}
+
+// ══ SHEET HELPERS ═════════════════════════════
+function closeSheet(id,e){
+  if(!e||e.target===document.getElementById(id))
+    document.getElementById(id).classList.remove('on');
+}
+
+// ══ NOTIFICATIONS ═════════════════════════════
+async function requestNotif(){
+  if(typeof Notification==='undefined')return;
+  const p=await Notification.requestPermission();
+  if(p==='granted') checkBillNotifs();
+  renderBills();
+}
+function checkBillNotifs(){
+  if(typeof Notification==='undefined'||Notification.permission!=='granted')return;
+  const today=todayStr();
+  S.bills.filter(b=>!b.paid).forEach(b=>{
+    const remind=parseInt(b.remind||0);
+    // On-day
+    if(b.dueDate===today){
+      new Notification('💸 Bill Due Today — Penny',{body:`${b.name}: ${S.currency}${parseFloat(b.amount).toFixed(2)} is due today!`,tag:'due-'+b.id});
+    }
+    // Advance reminder
+    if(remind>0){
+      const adv=pld(b.dueDate);adv.setDate(adv.getDate()-remind);
+      if(adv.toISOString().split('T')[0]===today){
+        new Notification('🔔 Upcoming Bill — Penny',{body:`${b.name} due in ${remind} day${remind>1?'s':''}: ${S.currency}${parseFloat(b.amount).toFixed(2)}`,tag:'remind-'+b.id});
+      }
+    }
+  });
+}
+
+// ══ INSTALL ═══════════════════════════════════
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredPrompt=e;
+  document.getElementById('installBar').style.display='flex';
+});
+async function doInstall(){
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();await deferredPrompt.userChoice;
+  deferredPrompt=null;document.getElementById('installBar').style.display='none';
+}
+
+// Register inline service worker for offline + notifications
+function registerSW(){
+  if(!('serviceWorker' in navigator))return;
+  const sw=`
+const C='penny-sw-v1';
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./'])));self.skipWaiting()});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))));self.clients.claim()});
+self.addEventListener('fetch',e=>{e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))});
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(clients.matchAll({type:'window'}).then(l=>{if(l.length)return l[0].focus();return clients.openWindow('./')}))});
+  `;
+  const blob=new Blob([sw],{type:'application/javascript'});
+  const url=URL.createObjectURL(blob);
+  navigator.serviceWorker.register(url).catch(()=>{});
+}
+
+// ══ BOOT ══════════════════════════════════════
+load();
+renderAll();
+registerSW();
+if(typeof Notification!=='undefined'&&Notification.permission==='granted') checkBillNotifs();
+</script>
+</body>
+</html>
